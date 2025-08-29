@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title><!DOCTYPE html>
+        <html lang="en">
+        <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>OSM Route Finder</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <style>
+        #map { height: 600px; }
+    </style>
+</head>
+<body>
+
+<h2>اضغط على نقطتين لحساب أقصر مسار</h2>
+<div>
+    <button id="btn1">خيار 1</button>
+    <button id="btn2">خيار 2</button>
+    <button id="btn3">خيار 3</button>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+    // إنشاء الخريطة
+    var map = L.map('map').setView([31.963, 35.930], 13);
+
+    // إضافة طبقة OpenStreetMap
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    let selectedOption = null;
+    let highlightMarker = null;
+    var markers = [];
+    var routeLayer = null;
+    // تخزين الخيار الحالي
+    document.getElementById("btn1").onclick = () => selectedOption = 1;
+    document.getElementById("btn2").onclick = () => selectedOption = 2;
+    document.getElementById("btn3").onclick = () => selectedOption = 3;
+
+    map.on('click', function(e) {
+        if (!selectedOption) {
+            alert("اختر خيار أولاً");
+            return;
+        }
+
+
+        if (selectedOption===1) {
+            fetch('http://localhost:8080/mapping', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ startLat: e.latlng.lat, startLng: e.latlng.lng })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    // إزالة أي Marker سابق
+                    if(highlightMarker) map.removeLayer(highlightMarker);
+
+                    // رسم النقطة الراجعة باللون الأحمر
+                    highlightMarker = L.circleMarker([data.path[0][0], data.path[0][1]], {
+                        color: 'red',
+                        radius: 8
+                    }).addTo(map);
+                })
+                .catch(err => console.error('Error fetching point:', err));
+        }
+        if (selectedOption===2){
+            if (markers.length < 2) {
+                var marker = L.marker(e.latlng).addTo(map);
+                console.log(markers.length);
+
+                markers.push(marker);
+                console.log(markers.length);
+            }
+
+            if (markers.length === 2) {
+                var start = markers[0].getLatLng();
+                var end = markers[1].getLatLng();
+                fetchRoute(start, end);
+
+            }
+
+
+            function fetchRoute(start, end) {
+                // إرسال إحداثيات البداية والنهاية إلى الـ Backend
+                fetch('http://localhost:8080/routing', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ startLat: start.lat, startLng: start.lng, endLat: end.lat, endLng: end.lng })
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        sessionStorage.setItem("sessionId", data.sessionId);
+
+                        // مسح المسار السابق إن وجد
+                        if (routeLayer) map.removeLayer(routeLayer);
+
+                        // رسم المسار الجديد على الخريطة
+                        routeLayer = L.polyline(data.path, { color: 'blue' }).addTo(map);
+                        markers.forEach(m => map.removeLayer(m));
+                        markers.length = 0;
+
+
+                    })
+                    .catch(error => console.error('Error fetching route:', error));
+            }
+
+        }
+        if (selectedOption===3){
+            const colors = [
+                'blue',
+                'red',
+                'green',
+                'orange',
+                'purple',
+                'yellow',
+                'pink',
+                'brown',
+                'cyan',
+                'black'
+            ];
+
+            fetch("http://localhost:8080/closest" , {
+                method:'POST',
+                headers: {'Content-Type' : 'application/json'},
+                body:JSON.stringify({ startLat: e.latlng.lat, startLng: e.latlng.lng })
+            })
+                .then(response => {
+                    console.log(response);
+                    return response.json();})
+                .then(data => {
+                    console.log(data);
+                    data.forEach((edge,inx) => {
+                        const color = colors[inx % colors.length]; // تعطي كل واحد لون بالتتابع
+
+
+                        routeLayer = L.polyline(edge.path, { color: color}).addTo(map);
+                    })
+                })
+                .catch(err => console.error('Error fetching point:', err));
+
+        }
+
+    });
+</script>
+
+</body>
+</html>
