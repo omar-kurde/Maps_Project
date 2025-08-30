@@ -2,6 +2,7 @@ package com.example.demo.Algorithms.RoutingAlgo;
 
 import com.example.demo.Objects.Paths.NormalPath;
 import com.example.demo.Objects.Paths.PathsInterface;
+import com.example.demo.Objects.temp.Edge;
 import com.example.demo.preproccess.Graphs.Graph;
 import javafx.util.Pair;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ public class DijkstraEngine implements RoutingEngine {
 
         while (!Queue.isEmpty()) {
             Long Current = Queue.poll();
+
             if (visited.contains(Current)) {
                 continue;
             }
@@ -36,15 +38,16 @@ public class DijkstraEngine implements RoutingEngine {
             Double cost = distances.get(Current);
 
 
-            for (Pair<Long,Double> NextNode : graph.NextSteps(Current)) {
-                if (visited.contains(NextNode.getKey())) {
+            for (Long NextEdge : graph.NextEdges(Current)) {
+                Edge edge = graph.GetEdge(NextEdge);
+                if (visited.contains(edge.GetEndNodeId())) {
                     continue;
                 }
-                Double NewDistance = cost + NextNode.getValue();
-                if (NewDistance < distances.getOrDefault(NextNode.getKey() , 1e9)) {
-                    distances.put(NextNode.getKey(), NewDistance);
-                    parents.put(NextNode.getKey(), Current);
-                    Queue.add(NextNode.getKey());
+                Double NewDistance = cost + edge.GetWight();//NextNode.getValue();
+                if (NewDistance < distances.getOrDefault(edge.GetEndNodeId() , 1e9)) {
+                    distances.put(edge.GetEndNodeId(), NewDistance);
+                    parents.put(edge.GetEndNodeId(), Current);
+                    Queue.add(edge.GetEndNodeId());
                 }
             }
         }

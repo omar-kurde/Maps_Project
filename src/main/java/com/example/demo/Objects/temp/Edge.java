@@ -1,7 +1,11 @@
 package com.example.demo.Objects.temp;
 
 public interface Edge {
-    Long GetIdStart();
-    Long GetIdEnd();
+    Double GetWight();
+    boolean oneWay();
+    Long GetWayId();
+    Long GetId();
+    Long GetStartNodeId();
+    Long GetEndNodeId();
 
 }

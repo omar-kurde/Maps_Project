@@ -9,7 +9,7 @@ public abstract class Ways {
     private Long oldid;
     private List<Long> myNodes = new ArrayList<>();
     private HashMap<String,String> tags = new HashMap<>();
-
+    private boolean oneway;
     public Ways() {
 
     }
@@ -54,8 +54,15 @@ public abstract class Ways {
     public void AddNode(Long id){
         myNodes.add(id);
     }
+
     public Long NumberOFNodes(){
         return (long)myNodes.size();
+    }
+    public boolean oneWay(){
+        return oneway;
+    }
+    public void setOneWay(boolean oneway){
+        this.oneway = oneway;
     }
     public Long GetNode(int idx){
         return myNodes.get(idx);

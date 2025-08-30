@@ -111,8 +111,7 @@ public class leaf  implements RNode{
         for (SpatialObject child : temp){
             if (child.GetMBR().distance(point) > dis.value )
                 continue;
-            Double cost = ((RPoint)point).distance((RPoint) closestPointOnLine(
-                    ((REdge)child).Start,((REdge)child).End , point));
+            Double cost = ((RPoint)point).distance((RPoint) closestPointOnLine(((REdge)child).Start,((REdge)child).End , point));
 
             if (cost<=d)continue;
             if (cost<dis.value){

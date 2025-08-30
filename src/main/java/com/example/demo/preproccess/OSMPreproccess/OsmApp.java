@@ -4,6 +4,9 @@ import com.example.demo.Objects.Nodes.Nodes;
 import com.example.demo.Objects.Nodes.NormalNode;
 import com.example.demo.Objects.Ways.Ways;
 import com.example.demo.Objects.Ways.NormalWay;
+import com.example.demo.Objects.temp.Edge;
+import com.example.demo.Objects.temp.NormalEdge;
+import com.example.demo.Objects.temp.NormalEdgeFactory;
 import com.slimjars.dist.gnu.trove.list.TLongList;
 import com.slimjars.dist.gnu.trove.list.array.TLongArrayList;
 import de.topobyte.osm4j.core.access.OsmIterator;
@@ -13,6 +16,7 @@ import de.topobyte.osm4j.core.model.iface.OsmNode;
 import de.topobyte.osm4j.core.model.iface.OsmWay;
 import de.topobyte.osm4j.core.model.util.OsmModelUtil;
 import de.topobyte.osm4j.pbf.seq.PbfIterator;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.FileInputStream;
@@ -21,16 +25,15 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import javafx.util.Pair;
 @Component
 public class OsmApp {
-    Double temp = 0D;
-    private List<Nodes> allNodes = new ArrayList<>();
-    private List<Ways> allWays  = new ArrayList<>();
+    private final List<Nodes> allNodes = new ArrayList<>();
+    private final List<Ways> allWays  = new ArrayList<>();
+    private final List<Edge> allEdges = new ArrayList<>();
     private Long CounterNodes = 0L;
     private Long CounterWays = 0L;
-    private HashMap<Long, Long> offset  = new HashMap<>();
-
+    private Long CounterEdges = 0L;
+    private final HashMap<Long, Long> offset  = new HashMap<>();
 
 
 
@@ -38,7 +41,7 @@ public class OsmApp {
 //        OsmIterator iterator = new OsmXmlIterator("C:\\Users\\omark\\Desktop\\jordan-latest.osm", false);
         String filename = "C:\\Users\\omark\\Downloads\\jordan-latest.osm (2).pbf";
         InputStream input = new FileInputStream(filename);
-        OsmIterator iterator = new PbfIterator(input, true);  // true يعني تقرأ كامل
+        OsmIterator iterator = new PbfIterator(input, true);
 
         for (EntityContainer container : iterator) {
             if (container.getType() == EntityType.Node){
@@ -88,6 +91,11 @@ public class OsmApp {
         CounterNodes = CounterNodes + 1;
         return NEWNode;
     }
+    public Edge CreateEdge(Long from, Long to,Long WayId) {
+        NormalEdge NEWEdge = new NormalEdge(CounterEdges++ , WayId , from, to , Getcost(from,to),allWays.get(WayId.intValue()).oneWay());
+        allEdges.add(NEWEdge);
+        return NEWEdge;
+    }
 
 
     public Ways CreateWay(OsmWay way) {
@@ -112,51 +120,53 @@ public class OsmApp {
 
     public void ForwardLinks(Ways way) {
         for (int idx = 0 ; idx < way.NumberOFNodes()-1 ; idx++) {
-            ForwardEdge(way.GetNode(idx) , way.GetNode(idx+1));
+            ForwardEdge(way.GetNode(idx) , way.GetNode(idx+1) , way.GetID());
         }
     }
 
     public void BackwardLinks(Ways way) {
-        for (int idx = 0 ; idx < way.NumberOFNodes()-1 ; idx++) {
-            BackwardEdge(way.GetNode(idx) , way.GetNode(idx+1));
+        for (int idx = (way.NumberOFNodes().intValue())-1 ; idx >0 ; idx++) {
+            ForwardEdge(way.GetNode(idx) , way.GetNode(idx-1), way.GetID());
         }
     }
 
     public void BidirectionalLinks(Ways way) {
         for (int idx = 0 ; idx < way.NumberOFNodes()-1 ; idx++) {
-            BidirectionalEdge(way.GetNode(idx) , way.GetNode(idx+1));
+            BidirectionalEdge(way.GetNode(idx) , way.GetNode(idx+1) , way.GetID());
         }
     }
-    public void ForwardEdge(Long source , Long target){
-        allNodes.get(Math.toIntExact(source)).AddOutEdge(new Pair<Long,Double>(target,Getcost(source,target)));
-        allNodes.get(Math.toIntExact(target)).AddInEdge(new Pair<Long,Double>(source,Getcost(source,target)));
-    }
-    public void BackwardEdge(Long source , Long target){
-        allNodes.get(Math.toIntExact(source)).AddInEdge(new Pair<Long,Double>(target,Getcost(source,target)));
-        allNodes.get(Math.toIntExact(target)).AddOutEdge(new Pair<Long,Double>(source,Getcost(source,target)));
+    public void ForwardEdge(Long source , Long target,Long WayId) {
+        Edge edge = CreateEdge(source, target, WayId);
 
+        allNodes.get(Math.toIntExact(source)).AddOutEdge(edge.GetId());
+        allNodes.get(Math.toIntExact(target)).AddInEdge(edge.GetId());
     }
-    public void BidirectionalEdge(Long source , Long target){
-        ForwardEdge(source,target);
-        BackwardEdge(source,target);
+    public void BackwardEdge(Long source , Long target,Long WayId){
+        Edge edge = CreateEdge(target, source, WayId);
+        allNodes.get(Math.toIntExact(source)).AddInEdge(edge.GetId());
+        allNodes.get(Math.toIntExact(target)).AddOutEdge(edge.GetId());
+    }
+    public void BidirectionalEdge(Long source , Long target,Long WayId) {
+        ForwardEdge(source,target,WayId);
+        BackwardEdge(source,target,WayId);
     }
 
     public void CreateGraph() {
         for (int wayid = 0; wayid < allWays.size(); wayid++) {
-
             String dir = allWays.get(wayid).GetTag("oneway");
             if (dir == null || dir.isEmpty() || dir.equals("no")) {
+                allWays.get(wayid).setOneWay(false);
                 BidirectionalLinks(allWays.get(wayid));
             }
             else if (dir.equals("yes")){
+                allWays.get(wayid).setOneWay(true);
                 ForwardLinks(allWays.get(wayid));
             }
             else if (dir.equals("-1")){
+                allWays.get(wayid).setOneWay(true);
                 BackwardLinks(allWays.get(wayid));
             }
         }
-
-
     }
 
     public List<Nodes> GetNodes() {
@@ -165,6 +175,9 @@ public class OsmApp {
 
     public List<Ways> GetWays() {
         return allWays;
+    }
+    public List<Edge> GetEdges() {
+        return allEdges;
     }
     public  HashMap<Long,Long> Getoffset(){
         return offset;

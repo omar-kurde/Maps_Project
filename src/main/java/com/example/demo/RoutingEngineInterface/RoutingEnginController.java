@@ -74,8 +74,8 @@ public class RoutingEnginController {
         List<REdge> l2 = rtree.ClosestEdges(request.startLat, request.startLng , 10);
 
         for (REdge e : l2) {
-            Long s1 = e.GetIdStart();
-            Long e1 = e.GetIdEnd();
+            Long s1 = e.GetStartNodeId();
+            Long e1 = e.GetEndNodeId();
             PathsInterface path =  algo.ShortestPath(s1,e1 , graph);
            l.add(new RoutingResponse(graph).GetResponse(path));
 

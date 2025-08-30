@@ -2,6 +2,7 @@ package com.example.demo.Algorithms.MapMatchingInterface.RTree;
 
 import com.example.demo.Algorithms.MapMatchingInterface.MapMatchingEngine;
 import com.example.demo.Objects.Nodes.Nodes;
+import com.example.demo.Objects.temp.Edge;
 import com.example.demo.preproccess.Graphs.NormalGraph;
 import com.example.demo.preproccess.Graphs.TempGraph;
 import javafx.util.Pair;
@@ -17,18 +18,20 @@ import static com.example.demo.Algorithms.MapMatchingInterface.RTree.Projection.
 public class Rtree implements MapMatchingEngine {
     private RNode root;
     private final NormalGraph graph;
+    private final REdgeFactory redgeFactory;
     private final int Min = 2 , Max =4;
     @Autowired
-    Rtree(NormalGraph graph){
+    Rtree(NormalGraph graph , REdgeFactory redgeFactory) {
         this.graph = graph;
+        this.redgeFactory = redgeFactory;
         this.root = new leaf(Min,Max , null);
         for (Nodes Node : graph.NODES_LIST()){
             if (!Node.IsOnway()){
                 continue;
             }
-            for (Pair<Long,Double> next : Node.GetOutEdges()){
-                Nodes nextNode = graph.GetNode(next.getKey());
-                REdge street = new REdge(Node,nextNode);
+            for ( Long NextEdge : Node.GetOutEdges()){
+                Edge edge = graph.GetEdge(NextEdge);
+                REdge street = redgeFactory.create(edge);
                 insert(street);
             }
         }

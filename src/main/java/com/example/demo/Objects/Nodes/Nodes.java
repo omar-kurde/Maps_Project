@@ -9,8 +9,8 @@ public abstract class Nodes {
     private Long oldid;
     private Double Lat;
     private Double Lon;
-    private List<Pair<Long,Double>> inedges = new ArrayList<>();
-    private List<Pair<Long,Double>> outedges = new ArrayList<>();
+    private List<Long> inedges = new ArrayList<>();
+    private List<Long> outedges = new ArrayList<>();
     private List<Long> myWays = new ArrayList<>();
     private HashMap<String,String> tags = new HashMap<>();
     private boolean onway=false;
@@ -49,19 +49,19 @@ public abstract class Nodes {
         return Lon;
     }
 
-    public void AddInEdge(Pair<Long,Double> NextNode){
+    public void AddInEdge(Long NextNode){
         inedges.add(NextNode);
     }
-    public void AddOutEdge(Pair<Long,Double> PrevNode){
+    public void AddOutEdge(Long PrevNode){
         outedges.add(PrevNode);
     }
     public void AddWay(Long id){
         myWays.add(id);
     }
-    public List<Pair<Long,Double>> GetInEdges(){
+    public List<Long> GetInEdges(){
         return inedges;
     }
-    public List<Pair<Long,Double>> GetOutEdges(){
+    public List<Long> GetOutEdges(){
         return outedges;
     }
     public List<Long> GetWays(){

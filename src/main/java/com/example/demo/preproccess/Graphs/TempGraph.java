@@ -5,7 +5,11 @@ import com.example.demo.Algorithms.MapMatchingInterface.RTree.RPoint;
 import com.example.demo.Objects.Nodes.Nodes;
 import com.example.demo.Objects.Nodes.NormalNode;
 import com.example.demo.Objects.Ways.Ways;
+import com.example.demo.Objects.temp.Edge;
+import com.example.demo.Objects.temp.NormalEdge;
+import com.example.demo.Objects.temp.NormalEdgeFactory;
 import javafx.util.Pair;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,40 +18,65 @@ import java.util.List;
 public class TempGraph implements Graph {
 
     private Graph graph;
-    private int presize;
+    private Long presizeNodes;
+    private Long presizeEdges;
     private List<Nodes> TempNodes;
-    private HashMap<Long, Pair<Long,Double>> TempNext , TempPrev;
+    private List<Edge> TempEdges;
 
+        private HashMap<Long, Long> TempNext , TempPrev; // SECOND STEP TO KEY : NODE ,  VALUE :Edge
+    NormalEdgeFactory normalEdgeFactory;
     public TempGraph(Graph graph) {
         this.graph = graph;
-        this.presize = graph.NODES_LIST().size();
+        this.normalEdgeFactory = new NormalEdgeFactory((NormalGraph) graph);
+        this.presizeNodes = (long) graph.NODES_LIST().size();
+        this.presizeEdges = (long) graph.EDGES_LIST().size();
         this.TempNodes = new ArrayList<>();
+        this.TempEdges = new ArrayList<>();
         this.TempNext = new HashMap<>();
         this.TempPrev = new HashMap<>();
     }
     public Nodes CreateNode(RPoint point){
         Nodes node = new NormalNode();
-        node.SetID((long)presize + TempNodes.size());
+        node.SetID((long)presizeNodes + TempNodes.size());
         node.SetLat(point.GetLat());
         node.SetLon(point.GetLng());
         TempNodes.add(node);
         return node;
     }
 
+    // i wan't  to check if the edge is one way or two way
+    public void ForwordSplitEdge(Edge edge, Nodes node){
+        Edge FirstPart =  normalEdgeFactory.create(presizeEdges + TempEdges.size() , edge.GetWayId() , edge.GetStartNodeId(),node.GetID() , edge.oneWay(),this);
+        Edge SecondPart = normalEdgeFactory.create(presizeEdges + TempEdges.size() , edge.GetWayId() , node.GetID(),edge.GetEndNodeId(),edge.oneWay(),this);
+        TempEdges.add(FirstPart);
+        TempEdges.add(SecondPart);
+        TempNext.put(FirstPart.GetStartNodeId() , FirstPart.GetId());
+        TempPrev.put(FirstPart.GetEndNodeId() , FirstPart.GetId());
+        TempNext.put(SecondPart.GetStartNodeId() , SecondPart.GetId());
+        TempPrev.put(SecondPart.GetEndNodeId() , SecondPart.GetId());
+        node.AddOutEdge(SecondPart.GetId());
+        node.AddInEdge(FirstPart.GetId());
 
+    }
+    public void BackwardSplitEdge(Edge edge, Nodes node){
+        Edge FirstPart = normalEdgeFactory.create(presizeEdges + TempEdges.size() , edge.GetWayId() , node.GetID() , edge.GetStartNodeId() , edge.oneWay() ,this );
+        Edge SecondPart = normalEdgeFactory.create(presizeEdges + TempEdges.size() , edge.GetWayId() ,edge.GetEndNodeId() , node.GetID(),edge.oneWay(),this);
+        TempEdges.add(FirstPart);
+        TempEdges.add(SecondPart);
+        TempNext.put(FirstPart.GetStartNodeId() , FirstPart.GetId());
+        TempPrev.put(FirstPart.GetEndNodeId() , FirstPart.GetId());
+        TempNext.put(SecondPart.GetStartNodeId() , SecondPart.GetId());
+        TempPrev.put(SecondPart.GetEndNodeId() , SecondPart.GetId());
+        node.AddOutEdge(FirstPart.GetId());
+        node.AddInEdge(SecondPart.GetId());
+    }
     public Long  AddNode(REdge edge , RPoint point){
         Nodes node = CreateNode(point);
-        TempNext.put(edge.GetIdStart() , new Pair<>(node.GetID(),Getcost(edge.GetIdStart(),node.GetID())));
-        node.AddInEdge(new Pair<>(edge.GetIdStart(),Getcost(edge.GetIdStart(),node.GetID())));
-        TempPrev.put(edge.GetIdEnd() , new Pair<>(node.GetID(),Getcost(edge.GetIdEnd(),node.GetID())));
-        node.AddOutEdge(new Pair<>(edge.GetIdEnd() , Getcost(edge.GetIdEnd(),node.GetID())));
-        // tempp-------------------------------------------------------------------
-        TempPrev.put(edge.GetIdStart() , new Pair<>(node.GetID(),Getcost(edge.GetIdStart(),node.GetID())));
-        node.AddOutEdge(new Pair<>(edge.GetIdStart(),Getcost(edge.GetIdStart(),node.GetID())));
-        TempNext.put(edge.GetIdEnd() , new Pair<>(node.GetID(),Getcost(edge.GetIdEnd(),node.GetID())));
-        node.AddInEdge(new Pair<>(edge.GetIdEnd() , Getcost(edge.GetIdEnd(),node.GetID())));
+        ForwordSplitEdge(edge, node);
 
-        // --------------------------------------------------------
+        if (!edge.oneWay()){
+            BackwardSplitEdge(edge, node);
+        }
 
         return node.GetID();
     }
@@ -85,6 +114,10 @@ public class TempGraph implements Graph {
     }
 
     @Override
+    public List<Edge> EDGES_LIST() {
+        return List.of();
+    }
+    @Override
     public Long GetOldId(Long nodeid) {
         return 0L;
     }
@@ -94,46 +127,61 @@ public class TempGraph implements Graph {
         return 0L;
     }
 
-    public List<Pair<Long,Double>> PreviousSteps(Long nodeid) {
-        if (nodeid>=presize)
-            return GetNode(nodeid).GetOutEdges();
+    @Override
+    public List<Long> PrevNodes(Long nodeid) {
 
-        int index = nodeid.intValue();
-        List<Pair<Long,Double>>  prev = new ArrayList<>();
-        for (Pair<Long,Double>  p :graph.NODES_LIST().get(index).GetInEdges()){
-            prev.add(p);
-        }
+        List<Long> prev = new ArrayList<>(graph.PrevNodes(nodeid));
         if (TempPrev.containsKey(nodeid)){
-            prev.add(TempPrev.get(nodeid));
-
+            Long prevNode = this.GetEdge(TempPrev.get(nodeid)).GetStartNodeId();
+            prev.add(prevNode);
+        }
+        return prev;
+    }
+    @Override
+    public List<Long> PrevEdges(Long nodeid) {
+        List<Long> prev = new ArrayList<>(graph.PrevEdges(nodeid));
+        if (TempPrev.containsKey(nodeid)){
+            Long prevNode = this.GetEdge(TempPrev.get(nodeid)).GetId();
+            prev.add(prevNode);
         }
         return prev;
     }
 
+    @Override
+    public List<Long> NextNodes(Long nodeid) {
 
-    public List<Pair<Long,Double>> NextSteps(Long nodeid) {
-        if (nodeid>=presize)
-            return GetNode(nodeid).GetInEdges();
-
-        int index = nodeid.intValue();
-
-        List<Pair<Long,Double>>  next = new ArrayList<>();
-        for (Pair<Long,Double>  p :graph.NODES_LIST().get(index).GetOutEdges()){
-            next.add(p);
-        }
+        List<Long> next = new ArrayList<>(graph.NextNodes(nodeid));
         if (TempNext.containsKey(nodeid)){
-            next.add(TempNext.get(nodeid));
+            Long nextNode = this.GetEdge(TempNext.get(nodeid)).GetEndNodeId();
+            next.add(nextNode);
+        }
+        return next;
+    }
+    @Override
+    public List<Long> NextEdges(Long nodeid) {
 
+
+        List<Long> next = new ArrayList<>(graph.NextEdges(nodeid));
+        if (TempNext.containsKey(nodeid)){
+            Long nextNode = this.GetEdge(TempNext.get(nodeid)).GetId();
+            next.add(nextNode);
         }
         return next;
     }
 
+
     public Nodes GetNode(Long id){
-        if (id< presize)
+        if (id< presizeNodes)
            return graph.NODES_LIST().get(id.intValue());
-        return TempNodes.get(id.intValue()-presize);
+        return TempNodes.get((id.intValue()-presizeNodes.intValue()));
     }
 
+    public Edge GetEdge(Long id){
+        if (id< presizeEdges)
+            return graph.EDGES_LIST().get(id.intValue());
+        return TempEdges.get((id.intValue()-presizeEdges.intValue()));
+
+    }
 
 
 

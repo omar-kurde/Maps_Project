@@ -4,8 +4,8 @@ public interface SpatialObject {
 
     Rectangle GetMBR();
 
-    Long GetIdStart();
-    Long GetIdEnd();
+    Long GetStartNodeId();
+    Long GetEndNodeId();
 
 
 
